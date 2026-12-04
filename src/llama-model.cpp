@@ -1938,8 +1938,13 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
 
     // assign the repeating layers to the devices according to the splits
     pimpl->dev_layer.resize(n_layer_all);
+    int n_phys = 0;
     for (int il = 0; il < n_layer_all; ++il) {
-        pimpl->dev_layer[il] = get_layer_buft_list(il);
+        n_phys += layer_phys(il) == il;
+    }
+    for (int il = 0; il < n_layer_all; ++il) {
+        const int ip = layer_phys(il);
+        pimpl->dev_layer[il] = ip != il ? pimpl->dev_layer.at(ip) : get_layer_buft_list(il * n_layer_all / n_phys);
     }
 
     // assign the output layer
