@@ -19,6 +19,34 @@ static const size_t kiB = 1024;
 static const size_t MiB = 1024*kiB;
 static const size_t GiB = 1024*MiB;
 
+void llama_retag_mxfp8(const llama_file * file, const struct gguf_context * gguf_ctx, int64_t tensor_idx, ggml_tensor * tensor) {
+    if (tensor->type != GGML_TYPE_F8_E4M3 || tensor->ne[0] % ggml_blck_size(GGML_TYPE_MXFP8) != 0) {
+        return;
+    }
+
+    const size_t begin = gguf_get_tensor_offset(gguf_ctx, tensor_idx);
+    size_t end = file->size() - gguf_get_data_offset(gguf_ctx);
+    for (int64_t i = 0; i < gguf_get_n_tensors(gguf_ctx); ++i) {
+        const size_t o = gguf_get_tensor_offset(gguf_ctx, i);
+        if (o > begin && o < end) {
+            end = o;
+        }
+    }
+
+    const size_t mxfp8_size = ggml_row_size(GGML_TYPE_MXFP8, ggml_nelements(tensor));
+    if (end - begin < mxfp8_size) {
+        return;
+    }
+
+    tensor->type  = GGML_TYPE_MXFP8;
+    tensor->nb[0] = ggml_type_size(GGML_TYPE_MXFP8);
+    tensor->nb[1] = ggml_row_size(GGML_TYPE_MXFP8, tensor->ne[0]);
+    for (int i = 2; i < GGML_MAX_DIMS; ++i) {
+        tensor->nb[i] = tensor->nb[i - 1]*tensor->ne[i - 1];
+    }
+    LLAMA_LOG_INFO("%s: tensor '%s' is stored as MXFP8 under the F8_E4M3 type id, reading it as MXFP8\n", __func__, ggml_get_name(tensor));
+}
+
 const char * llama_file_version_name(llama_fver version) {
     switch (version) {
         case GGUF_FILE_VERSION_V1: return "GGUF V1 (support until nov 2023)";

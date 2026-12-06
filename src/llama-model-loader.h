@@ -27,6 +27,8 @@ enum llama_fver {
 
 const char * llama_file_version_name(llama_fver version);
 
+void llama_retag_mxfp8(const llama_file * file, const struct gguf_context * gguf_ctx, int64_t tensor_idx, ggml_tensor * tensor);
+
 struct llama_model_loader {
     // Holds information on a model weight
     struct llama_tensor_weight {
@@ -40,6 +42,8 @@ struct llama_model_loader {
             if (tensor_idx < 0) {
                 throw std::runtime_error(format("tensor '%s' not found in the model", ggml_get_name(tensor)));
             }
+
+            llama_retag_mxfp8(file, gguf_ctx, tensor_idx, tensor);
 
             offs = gguf_get_data_offset(gguf_ctx) + gguf_get_tensor_offset(gguf_ctx, tensor_idx);
             if (offs + ggml_nbytes(tensor) < offs || offs + ggml_nbytes(tensor) > file->size()) {
